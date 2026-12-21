@@ -1,5 +1,6 @@
 """E2E: per-file filter/scroll memory, tri-state source filter, autofocus,
-header-click closes the filter popup, HTTP Method/Status/Type columns.
+header-click closes the filter popup, HTTP Method/Status/Type columns,
+collapsible JSON regions in the message panel.
 
 Usage: python scripts/e2e_view_state.py path/to/two.zip
 The zip must contain a.log and b.log (pipe format, sources NetworkModule/UiShell/ServiceHost)
@@ -148,6 +149,26 @@ def main(zip_path):
             pg.wait_for_timeout(150)
             methods = set(pg.evaluate("() => [...document.querySelectorAll('tbody tr.data-row')].map(r => r.children[r.children.length - 4].textContent.trim())"))
             check("Method column filter (only GET)", methods == {"GET"}, str(methods))
+            pg.keyboard.press("Escape")
+
+            # ---- Collapsible JSON regions in the message panel ----
+            pg.locator("tbody tr.data-row", has_text="notifications").first.click()
+            pg.wait_for_selector(".fold-toggle")
+            n_lines = lambda: pg.locator(".fold-line").count()
+            full = n_lines()
+            check("Message panel shows fold toggles for multi-line JSON", pg.locator(".fold-toggle").count() == 2, f"lines={full}")
+            pg.locator(".fold-toggle").nth(1).click()   # inner "request" object
+            pg.wait_for_timeout(100)
+            check("Collapsing a region hides its lines", n_lines() == full - 2 and pg.locator(".fold-placeholder").count() == 1, f"{n_lines()} vs {full}")
+            pg.locator(".fold-placeholder").first.click()
+            pg.wait_for_timeout(100)
+            check("Clicking the placeholder expands it", n_lines() == full)
+            pg.locator(".message-fold-btn", has_text="Collapse all").click()
+            pg.wait_for_timeout(100)
+            check("Collapse all folds to the outer block", n_lines() == 1, f"lines={n_lines()}")
+            pg.locator(".message-fold-btn", has_text="Expand all").click()
+            pg.wait_for_timeout(100)
+            check("Expand all restores every line", n_lines() == full)
             b.close()
     finally:
         proc.terminate()
