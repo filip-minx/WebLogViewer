@@ -1346,14 +1346,23 @@ body {
 }
 
 /* Scrollbar Minimap */
-.scrollbar-minimap {
+/* Sticky in both axes with zero height: stays at the visible top-right of the
+   scroll container and never displaces the table (a float here dropped wide
+   tables below the minimap in narrow windows, leaving a blank band). */
+.scrollbar-minimap-track {
   position: sticky;
-  width: 24px;
+  left: 0;
+  height: 0;
   z-index: 50;
+  pointer-events: none;
+}
+
+.scrollbar-minimap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 24px;
   pointer-events: all;
-  float: right;
-  clear: right;
-  margin-right: 0px;
 }
 
 .scrollbar-minimap canvas {
