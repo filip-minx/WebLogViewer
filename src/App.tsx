@@ -163,8 +163,10 @@ function App() {
   }, []);
 
   // Services
-  const zipService = useRef(new ZipService()).current;
-  const parseService = useRef(new ParseService()).current;
+  // useState initializer runs once; `useRef(new X())` would construct (and, for
+  // ZipService, spawn a worker) on every render.
+  const [zipService] = useState(() => new ZipService());
+  const [parseService] = useState(() => new ParseService());
 
   // Resizable panels
   const sidebarResize = useResizable({

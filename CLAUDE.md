@@ -238,6 +238,11 @@ proc.terminate()
 
 Full test suite: `test_electron_persistence.py`
 
+### Startup performance
+
+- Benchmark: `python scripts/bench_startup.py --exe packaged --runs 5 [--lines 200000]` (after `npm run electron:dist`)
+- **Do not re-enable exe editing** (`signAndEditExecutable`, `asar`) in `electron-builder.json`: a modified Electron exe loses Defender cloud reputation and gets rescanned per child process (~2.5 s startup instead of ~0.5 s). See `docs/startup-performance.md`.
+
 ## Key Principles
 
 - Client-side only processing (no backend uploads)
