@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyFilters } from './filterUtils';
+import { applyFilters, isFilterEmpty, toSetFilter } from './filterUtils';
 import type { ParsedLogEntry, FilterState } from '../models/types';
 
 function entry(message: string): ParsedLogEntry {
@@ -131,5 +131,47 @@ describe('applyFilters — source multiselect filter', () => {
     };
     const result = applyFilters(sourceEntries, state);
     expect(result).toHaveLength(0);
+  });
+});
+
+describe('applyFilters — source include/exclude filter', () => {
+  const src = (source: string): ParsedLogEntry => ({ rowId: source, lineNumber: 1, raw: source, source, fields: {} });
+  const rows = [src('Net'), src('Ui'), src('Svc'), src('Net')];
+  const run = (f: FilterState['columnFilters']['source']) =>
+    applyFilters(rows, { globalSearch: '', columnFilters: { source: f } }).map(e => e.source);
+
+  it('include keeps only the selected sources', () => {
+    expect(run({ include: ['Net'], exclude: [] })).toEqual(['Net', 'Net']);
+  });
+
+  it('exclude keeps everything but the selected sources', () => {
+    expect(run({ include: [], exclude: ['Net'] })).toEqual(['Ui', 'Svc']);
+  });
+
+  it('include and exclude combine', () => {
+    expect(run({ include: ['Net', 'Ui'], exclude: ['Ui'] })).toEqual(['Net', 'Net']);
+  });
+
+  it('legacy string[] still works as include list', () => {
+    expect(run(['Svc'])).toEqual(['Svc']);
+  });
+});
+
+describe('isFilterEmpty / toSetFilter', () => {
+  it('detects empty values of every shape', () => {
+    expect(isFilterEmpty(undefined)).toBe(true);
+    expect(isFilterEmpty('')).toBe(true);
+    expect(isFilterEmpty([])).toBe(true);
+    expect(isFilterEmpty({ include: [], exclude: [] })).toBe(true);
+    expect(isFilterEmpty({ pattern: '', isRegex: false })).toBe(true);
+    expect(isFilterEmpty({ start: '', end: '' })).toBe(true);
+    expect(isFilterEmpty({ include: [], exclude: ['a'] })).toBe(false);
+    expect(isFilterEmpty({ pattern: 'x', isRegex: false })).toBe(false);
+    expect(isFilterEmpty(['a'])).toBe(false);
+  });
+
+  it('normalises legacy arrays', () => {
+    expect(toSetFilter(['a'])).toEqual({ include: ['a'], exclude: [] });
+    expect(toSetFilter(undefined)).toEqual({ include: [], exclude: [] });
   });
 });

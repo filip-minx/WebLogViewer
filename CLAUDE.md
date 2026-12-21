@@ -238,6 +238,8 @@ proc.terminate()
 
 Full test suite: `test_electron_persistence.py`
 
+View-state E2E (per-file filters/scroll, tri-state source filter): `python scripts/e2e_view_state.py <zip with a.log + b.log>` (after `npm run build:electron`)
+
 ### Startup performance
 
 - Benchmark: `python scripts/bench_startup.py --exe packaged --runs 5 [--lines 200000]` (after `npm run electron:dist`)

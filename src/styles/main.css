@@ -679,10 +679,44 @@ body {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.source-filter-option input[type="checkbox"] {
-  cursor: pointer;
+.source-filter-option:focus-visible {
+  outline: 1px solid var(--border-focus);
+}
+
+.source-filter-mark {
   flex-shrink: 0;
-  margin-right: 8px;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-standard);
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.source-filter-include .source-filter-mark {
+  background: rgba(34, 197, 94, 0.25);
+  border-color: rgb(34, 197, 94);
+  color: rgb(134, 239, 172);
+}
+
+.source-filter-exclude .source-filter-mark {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgb(239, 68, 68);
+  color: rgb(252, 165, 165);
+}
+
+.source-filter-exclude .source-filter-label {
+  text-decoration: line-through;
+  color: var(--text-tertiary);
+}
+
+.source-filter-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: var(--space-xs) 0;
 }
 
 .source-filter-empty {

@@ -4,7 +4,7 @@ import { TextFilter } from '../FilterPanel/TextFilter';
 import { EnumFilter } from '../FilterPanel/EnumFilter';
 import { TimestampFilter } from '../FilterPanel/TimestampFilter';
 import { SourceFilter } from '../FilterPanel/SourceFilter';
-import { getUniqueEnumValues } from '../../utils/filterUtils';
+import { getUniqueEnumValues, toSetFilter, isFilterEmpty } from '../../utils/filterUtils';
 
 interface ColumnFilterPopupProps {
   column: ColumnDef;
@@ -68,8 +68,9 @@ export const ColumnFilterPopup: React.FC<ColumnFilterPopupProps> = ({
           columnId={column.id}
           label=""
           values={getUniqueEnumValues(entries, column.id)}
-          selected={(filterValue as string[]) || []}
+          value={toSetFilter(filterValue)}
           onChange={onFilterChange}
+          autoFocus
         />
       );
     }
@@ -118,12 +119,7 @@ export const ColumnFilterPopup: React.FC<ColumnFilterPopupProps> = ({
   };
 
   // SourceFilter renders its own Clear button — suppress the footer duplicate
-  const hasFilter = column.filterMode !== 'searchable-multiselect' && filterValue && (
-    typeof filterValue === 'string' ? filterValue !== '' :
-    Array.isArray(filterValue) ? filterValue.length > 0 :
-    ('pattern' in filterValue) ? (filterValue as TextFilterValue).pattern !== '' :
-    ((filterValue as any).start || (filterValue as any).end)
-  );
+  const hasFilter = column.filterMode !== 'searchable-multiselect' && !isFilterEmpty(filterValue);
 
   return (
     <div ref={popupRef} className="column-filter-popup">

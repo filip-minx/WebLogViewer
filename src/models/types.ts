@@ -28,6 +28,15 @@ export interface TextFilterValue {
   isRegex: boolean;
 }
 
+/**
+ * Include/exclude set filter (source column). A row passes when it is in
+ * `include` (or `include` is empty) and is not in `exclude`.
+ */
+export interface SetFilterValue {
+  include: string[];
+  exclude: string[];
+}
+
 export interface ColumnDef {
   id: string;
   header: string;
@@ -43,7 +52,8 @@ export type FilterValue =
   | TextFilterValue
   | { min?: number; max?: number }
   | { start?: string; end?: string }
-  | string[];
+  | SetFilterValue
+  | string[];         // multiselect include list (level); legacy source filter
 
 export interface FilterState {
   globalSearch: string;
@@ -84,6 +94,8 @@ export interface Workspace {
   parsedEntries: ParsedLogEntry[];
   columns: ColumnDef[];
   filterState: FilterState;
+  /** Column filters remembered per file selection (key: viewKey(selectedFilePaths)). */
+  viewFilters: Record<string, FilterState['columnFilters']>;
   parseState: FileParseState | null;
   status: WorkspaceStatus;
   memorySize: number;
@@ -98,5 +110,6 @@ export interface WorkspaceMetadata {
   lastAccessed: number;
   selectedFilePaths: string[];
   filterState: FilterState;
+  viewFilters?: Record<string, FilterState['columnFilters']>;
   nativePath?: string;   // persists the native path for Electron stale-reload
 }
