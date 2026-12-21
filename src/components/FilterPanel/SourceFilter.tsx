@@ -8,6 +8,7 @@ interface SourceFilterProps {
   value: SetFilterValue;
   onChange: (value: SetFilterValue) => void;
   autoFocus?: boolean;
+  placeholder?: string;
 }
 
 type ItemState = 'off' | 'include' | 'exclude';
@@ -23,6 +24,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
   value,
   onChange,
   autoFocus = false,
+  placeholder = 'Search…',
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -59,14 +61,14 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
         id={`${columnId}-search`}
         type="text"
         className="source-filter-search"
-        placeholder="Search sources…"
+        placeholder={placeholder}
         value={searchTerm}
         onChange={e => setSearchTerm(e.target.value)}
       />
       <div className="source-filter-hint">Click: only · again: all but · again: clear</div>
       <div className="source-filter-list">
         {visible.length === 0 ? (
-          <span className="source-filter-empty">No sources match</span>
+          <span className="source-filter-empty">No values match</span>
         ) : (
           visible.map(v => {
             const state = stateOf(v);
@@ -77,7 +79,7 @@ export const SourceFilter: React.FC<SourceFilterProps> = ({
                 aria-checked={state === 'include' ? 'true' : state === 'exclude' ? 'mixed' : 'false'}
                 tabIndex={0}
                 className={`source-filter-option source-filter-${state}`}
-                title={state === 'include' ? 'Only this source' : state === 'exclude' ? 'Everything except this source' : 'Not filtered'}
+                title={state === 'include' ? 'Only this value' : state === 'exclude' ? 'Everything except this value' : 'Not filtered'}
                 onClick={() => handleCycle(v)}
                 onKeyDown={e => {
                   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); handleCycle(v); }

@@ -1587,3 +1587,8 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* HTTP status column */
+.http-status-ok { color: rgb(134, 239, 172); }
+.http-status-redirect { color: rgb(253, 224, 71); }
+.http-status-error { color: rgb(252, 165, 165); }

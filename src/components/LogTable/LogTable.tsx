@@ -193,6 +193,11 @@ export const LogTable: React.FC<LogTableProps> = ({
 
   const handleColumnHeaderClick = (e: React.MouseEvent, columnId: string) => {
     e.stopPropagation();
+    // Clicking the header of the open filter closes it (same as Escape)
+    if (filterPopup?.column.id === columnId) {
+      setFilterPopup(null);
+      return;
+    }
     const column = columns.find(c => c.id === columnId);
     if (column && column.filterMode) {
       setFilterPopup({

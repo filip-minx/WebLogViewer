@@ -1,7 +1,9 @@
-"""E2E: per-file filter/scroll memory + tri-state source filter + autofocus.
+"""E2E: per-file filter/scroll memory, tri-state source filter, autofocus,
+header-click closes the filter popup, HTTP Method/Status/Type columns.
 
 Usage: python scripts/e2e_view_state.py path/to/two.zip
-The zip must contain a.log and b.log (pipe format, sources NetworkModule/UiShell/ServiceHost).
+The zip must contain a.log and b.log (pipe format, sources NetworkModule/UiShell/ServiceHost)
+and http.log (triple-pipe, first entry "[Post: 202 Accepted] - telemetry - ").
 """
 import socket, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -47,9 +49,9 @@ def main(zip_path):
 
             container = ".log-table-container"
 
-            def open_file(name):
+            def open_file(name, min_rows=6):
                 pg.locator(".tree-name", has_text=name).first.click()
-                pg.wait_for_function("() => document.querySelectorAll('tbody tr.data-row').length > 5")
+                pg.wait_for_function(f"() => document.querySelectorAll('tbody tr.data-row').length >= {min_rows}")
                 pg.wait_for_timeout(150)
 
             def sources_visible():
@@ -121,6 +123,31 @@ def main(zip_path):
             open_file("b.log")
             pg.wait_for_timeout(200)
             check("Back to B: scroll restored", abs(scroll_top() - b_scroll) < 2, f"{scroll_top()} vs {b_scroll}")
+
+            # ---- Header click toggles the filter popup ----
+            open_source_popup()
+            pg.locator("thead th", has_text="Source").first.click()
+            pg.wait_for_timeout(150)
+            check("Header click closes the open filter", pg.locator(".column-filter-popup").count() == 0)
+            pg.locator("thead th", has_text="Source").first.click()
+            pg.wait_for_timeout(150)
+            check("Header click opens it again", pg.locator(".column-filter-popup").count() == 1)
+            pg.keyboard.press("Escape")
+
+            # ---- HTTP columns ----
+            open_file("http.log", min_rows=4)
+            headers = pg.evaluate("() => [...document.querySelectorAll('thead th')].map(th => th.textContent.trim().replace('●',''))")
+            check("HTTP columns between Source and Message",
+                  [h.lower() for h in headers[-5:]] == ["source", "method", "status", "type", "message"], str(headers))
+            first = pg.evaluate("() => [...document.querySelector('tbody tr.data-row').children].map(td => td.textContent.trim())")
+            check("HTTP row split: POST | 202 Accepted | telemetry", first[-4:-1] == ["POST", "202 Accepted", "telemetry"], str(first))
+            cells = pg.evaluate("() => [...document.querySelectorAll('tbody tr.data-row')].map(r => r.children[r.children.length - 3].textContent.trim())")
+            check("Failed request shows 0 (no response)", "0 (no response)" in cells, str(cells))
+            pg.locator("thead th", has_text="Method").first.click()
+            pg.locator(".source-filter-option", has_text="GET").first.click()
+            pg.wait_for_timeout(150)
+            methods = set(pg.evaluate("() => [...document.querySelectorAll('tbody tr.data-row')].map(r => r.children[r.children.length - 4].textContent.trim())"))
+            check("Method column filter (only GET)", methods == {"GET"}, str(methods))
             b.close()
     finally:
         proc.terminate()

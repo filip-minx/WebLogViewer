@@ -71,6 +71,7 @@ export const ColumnFilterPopup: React.FC<ColumnFilterPopupProps> = ({
           value={toSetFilter(filterValue)}
           onChange={onFilterChange}
           autoFocus
+          placeholder={`Search ${column.header.toLowerCase()}…`}
         />
       );
     }

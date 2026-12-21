@@ -1,6 +1,7 @@
 // Parse Worker - Handles parser detection and incremental parsing
 
 import { detectParser } from '../parsers/registry';
+import { isHttpLogFile, withHttpColumns, enrichHttpEntry } from '../parsers/httpEnrichment';
 import type { ParseWorkerRequest, ParseWorkerResponse } from '../models/workerMessages';
 import type { ParsedLogEntry } from '../models/types';
 
@@ -32,13 +33,16 @@ async function parseFile(content: string, fileName: string) {
 
   // Detect parser
   const parser = detectParser(sampleLines, fileName);
+  const baseColumns = parser.columns();
+  // HTTP logs get Method / Status / Type columns split out of the message prefix
+  const isHttp = isHttpLogFile(fileName) && baseColumns.some(c => c.id === 'message');
 
   // Send parser detection result
   const detectionResponse: ParseWorkerResponse = {
     type: 'parser-detected',
     parserId: parser.id,
     parserName: parser.name,
-    columns: parser.columns(),
+    columns: isHttp ? withHttpColumns(baseColumns) : baseColumns,
   };
   self.postMessage(detectionResponse);
 
@@ -56,7 +60,7 @@ async function parseFile(content: string, fileName: string) {
 
   // Parse and emit in batches
   for await (const entry of parser.parseEntries(lineGenerator())) {
-    batch.push(entry);
+    batch.push(isHttp ? enrichHttpEntry(entry) : entry);
     totalEntries++;
 
     if (batch.length >= BATCH_SIZE) {

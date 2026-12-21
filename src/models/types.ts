@@ -43,6 +43,8 @@ export interface ColumnDef {
   type: ColumnType;
   filterMode?: FilterMode;
   enumValues?: string[];
+  /** Initial column width in px. */
+  width?: number;
 }
 
 export type FilterValue =
