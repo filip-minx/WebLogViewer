@@ -25,6 +25,19 @@ function estimateMemorySize(ws: Workspace): number {
   return size;
 }
 
+function toMetadata(ws: Workspace): WorkspaceMetadata {
+  return {
+    id: ws.id,
+    name: ws.name,
+    sourceType: ws.source.type,
+    lastAccessed: ws.lastAccessed,
+    selectedFilePaths: ws.selectedFilePaths,
+    filterState: ws.filterState,
+    viewFilters: ws.viewFilters,
+    nativePath: ws.source.nativePath,
+  };
+}
+
 function createEmptyWorkspace(id: string, name: string, source: WorkspaceSource): Workspace {
   return {
     id,
@@ -35,6 +48,7 @@ function createEmptyWorkspace(id: string, name: string, source: WorkspaceSource)
     parsedEntries: [],
     columns: [],
     filterState: { globalSearch: '', columnFilters: {} },
+    viewFilters: {},
     parseState: null,
     status: 'parsing',
     memorySize: 0,
@@ -99,6 +113,7 @@ export function useWorkspaceManager() {
             parsedEntries: [],
             columns: [],
             filterState: meta.filterState,
+            viewFilters: meta.viewFilters ?? {},
             parseState: null,
             status: 'stale' as const,
             memorySize: 0,
@@ -118,15 +133,7 @@ export function useWorkspaceManager() {
   // Auto-save workspace metadata to localStorage
   useEffect(() => {
     const saveNow = () => {
-      const metadata: WorkspaceMetadata[] = workspacesRef.current.map(ws => ({
-        id: ws.id,
-        name: ws.name,
-        sourceType: ws.source.type,
-        lastAccessed: ws.lastAccessed,
-        selectedFilePaths: ws.selectedFilePaths,
-        filterState: ws.filterState,
-        nativePath: ws.source.nativePath,
-      }));
+      const metadata = workspacesRef.current.map(toMetadata);
       WorkspaceStorage.saveWorkspaces(metadata);
       const activeId = activeWorkspaceIdRef.current;
       if (activeId) WorkspaceStorage.saveActiveWorkspace(activeId);
@@ -179,15 +186,7 @@ export function useWorkspaceManager() {
     setWorkspaces(prev => {
       const next = [...prev, newWorkspace];
       // Immediately persist metadata so it survives a quick app close
-      const metadata: WorkspaceMetadata[] = next.map(ws => ({
-        id: ws.id,
-        name: ws.name,
-        sourceType: ws.source.type,
-        lastAccessed: ws.lastAccessed,
-        selectedFilePaths: ws.selectedFilePaths,
-        filterState: ws.filterState,
-        nativePath: ws.source.nativePath,
-      }));
+      const metadata = next.map(toMetadata);
       WorkspaceStorage.saveWorkspaces(metadata);
       return next;
     });
@@ -219,15 +218,7 @@ export function useWorkspaceManager() {
     const nextActiveId = activeWorkspaceIdRef.current === id
       ? (remaining[0]?.id ?? null)
       : activeWorkspaceIdRef.current;
-    const metadata: WorkspaceMetadata[] = remaining.map(ws => ({
-      id: ws.id,
-      name: ws.name,
-      sourceType: ws.source.type,
-      lastAccessed: ws.lastAccessed,
-      selectedFilePaths: ws.selectedFilePaths,
-      filterState: ws.filterState,
-      nativePath: ws.source.nativePath,
-    }));
+    const metadata = remaining.map(toMetadata);
     WorkspaceStorage.saveWorkspaces(metadata);
     WorkspaceStorage.saveActiveWorkspace(nextActiveId);
     setWorkspaces(remaining);

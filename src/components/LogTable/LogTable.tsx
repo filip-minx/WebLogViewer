@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useState } from 'react';
+import React, { useRef, useMemo, useState, useLayoutEffect } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -10,7 +10,12 @@ import type { ParsedLogEntry, ColumnDef, FilterState } from '../../models/types'
 import { createTableColumns } from './columnUtils';
 import { ColumnFilterPopup } from '../ColumnFilterPopup/ColumnFilterPopup';
 import { ScrollbarMinimap } from './ScrollbarMinimap';
-import { entryMatchesSearch } from '../../utils/filterUtils';
+import { entryMatchesSearch, isFilterEmpty } from '../../utils/filterUtils';
+
+export interface LogViewState {
+  scrollTop: number;
+  focusedIndex: number;
+}
 
 interface LogTableProps {
   entries: ParsedLogEntry[];
@@ -23,6 +28,11 @@ interface LogTableProps {
   scrollToRowIndex?: number;
   autoScroll?: boolean;
   isLoading?: boolean;
+  /** Identity of the current view (workspace + selected files). */
+  viewId?: string;
+  /** Previously saved scroll/selection for `viewId`, restored once its rows render. */
+  savedViewState?: LogViewState;
+  onViewStateChange?: (viewId: string, state: LogViewState) => void;
 }
 
 
@@ -37,6 +47,9 @@ export const LogTable: React.FC<LogTableProps> = ({
   scrollToRowIndex,
   autoScroll = false,
   isLoading = false,
+  viewId,
+  savedViewState,
+  onViewStateChange,
 }) => {
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const tableHeaderRef = useRef<HTMLTableSectionElement>(null);
@@ -76,6 +89,32 @@ export const LogTable: React.FC<LogTableProps> = ({
     estimateSize: () => 27,
     overscan: 10,
   });
+
+  // ---- Per-view scroll/selection memory ----
+  // The view whose state has been restored; scroll events are only recorded for it,
+  // so the scrollTop reset while a view's rows are cleared can't overwrite its saved state.
+  const restoredViewRef = useRef<string | undefined>(undefined);
+  const focusedIndexRef = useRef(focusedRowIndex);
+  focusedIndexRef.current = focusedRowIndex;
+
+  useLayoutEffect(() => {
+    if (!viewId || rows.length === 0 || restoredViewRef.current === viewId) return;
+    restoredViewRef.current = viewId;
+    const el = tableContainerRef.current;
+    const index = Math.min(savedViewState?.focusedIndex ?? 0, rows.length - 1);
+    setFocusedRowIndex(index);
+    onRowSelect(rows[index].original);
+    if (el) el.scrollTop = savedViewState?.scrollTop ?? 0;
+  }, [viewId, rows.length]);
+
+  const reportViewState = (scrollTop: number, focusedIndex: number) => {
+    if (!viewId || !onViewStateChange || restoredViewRef.current !== viewId || rows.length === 0) return;
+    onViewStateChange(viewId, { scrollTop, focusedIndex });
+  };
+
+  React.useEffect(() => {
+    reportViewState(tableContainerRef.current?.scrollTop ?? 0, focusedRowIndex);
+  }, [focusedRowIndex]);
 
   const virtualRows = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();
@@ -154,6 +193,11 @@ export const LogTable: React.FC<LogTableProps> = ({
 
   const handleColumnHeaderClick = (e: React.MouseEvent, columnId: string) => {
     e.stopPropagation();
+    // Clicking the header of the open filter closes it (same as Escape)
+    if (filterPopup?.column.id === columnId) {
+      setFilterPopup(null);
+      return;
+    }
     const column = columns.find(c => c.id === columnId);
     if (column && column.filterMode) {
       setFilterPopup({
@@ -166,14 +210,7 @@ export const LogTable: React.FC<LogTableProps> = ({
   const handleFilterChange = (columnId: string, value: any) => {
     const newColumnFilters = { ...filterState.columnFilters };
 
-    // Check if filter should be removed
-    const shouldRemove =
-      !value ||
-      (Array.isArray(value) && value.length === 0) ||
-      (typeof value === 'object' && 'pattern' in value && !value.pattern) ||
-      (typeof value === 'object' && !Array.isArray(value) && !('pattern' in value) && !value.start && !value.end);
-
-    if (shouldRemove) {
+    if (isFilterEmpty(value)) {
       delete newColumnFilters[columnId];
     } else {
       newColumnFilters[columnId] = value;
@@ -195,7 +232,11 @@ export const LogTable: React.FC<LogTableProps> = ({
   const hasNoEntries = entries.length === 0;
 
   return (
-    <div ref={tableContainerRef} className="log-table-container">
+    <div
+      ref={tableContainerRef}
+      className="log-table-container"
+      onScroll={e => reportViewState(e.currentTarget.scrollTop, focusedIndexRef.current)}
+    >
       <ScrollbarMinimap
         entries={entries}
         scrollElement={tableContainerRef.current}

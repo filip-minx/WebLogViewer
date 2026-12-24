@@ -1,6 +1,6 @@
 // Filter utility functions
 
-import type { ParsedLogEntry, FilterState, TextFilterValue } from '../models/types';
+import type { ParsedLogEntry, FilterState, FilterValue, TextFilterValue, SetFilterValue } from '../models/types';
 import { parseTimestamp } from './dateUtils';
 
 export function applyFilters(
@@ -54,6 +54,12 @@ export function applyFilters(
         return filterValue.includes(String(value));
       }
 
+      if (isSetFilter(filterValue)) {
+        const v = String(value);
+        if (filterValue.include.length > 0 && !filterValue.include.includes(v)) return false;
+        return !filterValue.exclude.includes(v);
+      }
+
       if (typeof filterValue === 'object') {
         // Range filter
         if ('min' in filterValue || 'max' in filterValue) {
@@ -84,6 +90,30 @@ export function applyFilters(
   }
 
   return filtered;
+}
+
+export function isSetFilter(value: unknown): value is SetFilterValue {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) &&
+    'include' in value && 'exclude' in value;
+}
+
+/** Read a source-column filter, accepting the legacy plain include list. */
+export function toSetFilter(value: FilterValue | undefined): SetFilterValue {
+  if (isSetFilter(value)) return value;
+  if (Array.isArray(value)) return { include: value, exclude: [] };
+  return { include: [], exclude: [] };
+}
+
+/** True when a filter value filters nothing and should be dropped from state. */
+export function isFilterEmpty(value: FilterValue | undefined | null): boolean {
+  if (value === undefined || value === null || value === '') return true;
+  if (typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.length === 0;
+  if (isSetFilter(value)) return value.include.length === 0 && value.exclude.length === 0;
+  if ('pattern' in value) return !value.pattern;
+  if ('start' in value || 'end' in value) return !value.start && !value.end;
+  if ('min' in value || 'max' in value) return value.min === undefined && value.max === undefined;
+  return true;
 }
 
 function getColumnValue(entry: ParsedLogEntry, columnId: string): any {

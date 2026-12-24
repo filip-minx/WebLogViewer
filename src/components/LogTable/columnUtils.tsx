@@ -6,6 +6,7 @@ import type { ColumnDef as AppColumnDef } from '../../models/types';
 import type { ParsedLogEntry } from '../../models/types';
 import { truncateText } from '../../utils/textUtils';
 import { formatTimestamp } from '../../utils/dateUtils';
+import { HTTP_STATUS_COL } from '../../parsers/httpEnrichment';
 
 const columnHelper = createColumnHelper<ParsedLogEntry>();
 
@@ -52,6 +53,12 @@ export function createTableColumns(columns: AppColumnDef[]) {
 
           const strValue = String(value);
 
+          if (col.id === HTTP_STATUS_COL) {
+            const code = parseInt(strValue, 10);
+            const cls = code >= 200 && code < 300 ? 'ok' : code >= 300 && code < 400 ? 'redirect' : 'error';
+            return <span className={`http-status http-status-${cls}`}>{strValue}</span>;
+          }
+
           // Truncate long text
           if (col.type === 'text' && strValue.length > 100) {
             return <span title={strValue}>{truncateText(strValue, 100)}</span>;
@@ -59,8 +66,8 @@ export function createTableColumns(columns: AppColumnDef[]) {
 
           return strValue;
         },
-        size: col.id === 'message' ? 500 : 200,
-        minSize: 80,
+        size: col.width ?? (col.id === 'message' ? 500 : 200),
+        minSize: 60,
         maxSize: 2000,
         enableResizing: true,
       }

@@ -42,7 +42,11 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1610,
     height: 900,
+    // The packaged exe is the unmodified Electron binary (see electron-builder.json),
+    // so the window/taskbar icon must come from here rather than exe resources.
     icon: join(__dirname, '..', 'build', 'icon.ico'),
+    // Match --surface-0 so the window doesn't flash white before the renderer paints.
+    backgroundColor: '#1a1a1a',
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -215,6 +219,10 @@ if (!gotSingleInstanceLock) {
     if (filePath) win.webContents.send('open-file', filePath)
   })
 }
+
+// Explicit AppUserModelID: the exe carries no custom version metadata, so set the
+// taskbar grouping identity here (must match appId in electron-builder.json).
+if (process.platform === 'win32') app.setAppUserModelId('com.webloganalyzer.app')
 
 app.whenReady().then(() => {
   registerIpcHandlers()

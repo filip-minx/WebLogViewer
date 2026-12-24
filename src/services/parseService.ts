@@ -31,7 +31,7 @@ export class ParseService {
       let parserId: string | undefined;
       let parserName: string | undefined;
       let columns: ColumnDef[] | undefined;
-      let allEntries: ParsedLogEntry[] = [];
+      const allEntries: ParsedLogEntry[] = [];
 
       this.worker!.onmessage = (e: MessageEvent<ParseWorkerResponse>) => {
         const response = e.data;
@@ -52,7 +52,8 @@ export class ParseService {
             break;
 
           case 'batch':
-            allEntries = allEntries.concat(response.entries);
+            // Append in place: concat() would copy the whole array on every batch (O(n^2)).
+            for (const entry of response.entries) allEntries.push(entry);
 
             onProgress({
               parserId,

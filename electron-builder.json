@@ -7,13 +7,21 @@
   "files": [
     "dist/**/*",
     "dist-electron/**/*",
+    "build/icon.ico",
     "!node_modules"
   ],
   "win": {
     "target": [
-      { "target": "zip", "arch": ["x64"] }
+      {
+        "target": "zip",
+        "arch": [
+          "x64"
+        ]
+      }
     ],
     "icon": "build/icon.ico",
-    "artifactName": "WebLogAnalyzer-${version}-win-x64.zip"
-  }
+    "artifactName": "WebLogAnalyzer-${version}-win-x64.zip",
+    "signAndEditExecutable": false
+  },
+  "asar": false
 }

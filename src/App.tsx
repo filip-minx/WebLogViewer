@@ -1,8 +1,8 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { WorkspaceList } from './components/WorkspaceList/WorkspaceList';
 import { FileTree } from './components/FileTree/FileTree';
-import { LogTable } from './components/LogTable/LogTable';
+import { LogTable, type LogViewState } from './components/LogTable/LogTable';
 import { GlobalSearch } from './components/FilterPanel/GlobalSearch';
 import { MessagePanel } from './components/MessagePanel/MessagePanel';
 import { ResizeHandle } from './components/ResizeHandle/ResizeHandle';
@@ -13,6 +13,7 @@ import { FilePickerService } from './services/filePickerService';
 import { applyFilters, entryMatchesSearch } from './utils/filterUtils';
 import { useResizable } from './hooks/useResizable';
 import { useWorkspaceManager } from './hooks/useWorkspaceManager';
+import { viewKey } from './utils/viewKey';
 import type {
   WorkspaceSource,
   ParsedLogEntry,
@@ -71,6 +72,12 @@ function App() {
   const [searchScrollTarget, setSearchScrollTarget] = useState(-1);
   const [autoScroll, setAutoScroll] = useState(false);
   const [collapsedWorkspaces, setCollapsedWorkspaces] = useState<Set<string>>(new Set());
+
+  // Scroll position + focused row per view (workspace + selected files), in memory only.
+  const viewStatesRef = useRef(new Map<string, LogViewState>());
+  const handleViewStateChange = useCallback((id: string, state: LogViewState) => {
+    viewStatesRef.current.set(id, state);
+  }, []);
 
   const dragCounter = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -163,8 +170,10 @@ function App() {
   }, []);
 
   // Services
-  const zipService = useRef(new ZipService()).current;
-  const parseService = useRef(new ParseService()).current;
+  // useState initializer runs once; `useRef(new X())` would construct (and, for
+  // ZipService, spawn a worker) on every render.
+  const [zipService] = useState(() => new ZipService());
+  const [parseService] = useState(() => new ParseService());
 
   // Resizable panels
   const sidebarResize = useResizable({
@@ -279,7 +288,11 @@ function App() {
       selectedFilePaths: paths,
       parsedEntries: [],
       columns: [],
-      filterState: { globalSearch: '', columnFilters: {} },
+      // Restore this file selection's own column filters (empty the first time).
+      filterState: {
+        globalSearch: '',
+        columnFilters: activeWorkspace.viewFilters[viewKey(paths)] ?? {},
+      },
       parseState: { fileName: fileLabel, status: 'detecting', progress: 0 },
       status: 'parsing',
     });
@@ -449,6 +462,10 @@ function App() {
     }
   };
 
+  const activeViewId = activeWorkspace
+    ? `${activeWorkspace.id}\u0001${viewKey(activeWorkspace.selectedFilePaths)}`
+    : undefined;
+
   // Apply filters when active workspace or filter state changes. Computed during
   // render (not in an effect) so freshly parsed entries never flash as "no matches".
   const filteredEntries = useMemo(() => {
@@ -504,7 +521,12 @@ function App() {
   // Handle filter state change
   const handleFilterStateChange = (newFilterState: FilterState) => {
     if (!activeWorkspace) return;
-    updateWorkspace(activeWorkspace.id, { filterState: newFilterState });
+    // Remember column filters per file selection so switching files and back restores them.
+    const key = viewKey(activeWorkspace.selectedFilePaths);
+    const viewFilters = { ...activeWorkspace.viewFilters };
+    if (Object.keys(newFilterState.columnFilters).length > 0) viewFilters[key] = newFilterState.columnFilters;
+    else delete viewFilters[key];
+    updateWorkspace(activeWorkspace.id, { filterState: newFilterState, viewFilters });
   };
 
   // Check if we're in raw display mode
@@ -682,6 +704,9 @@ function App() {
                   scrollToRowIndex={searchScrollTarget}
                   autoScroll={autoScroll}
                   isLoading={activeWorkspace.status === 'parsing'}
+                  viewId={activeViewId}
+                  savedViewState={activeViewId ? viewStatesRef.current.get(activeViewId) : undefined}
+                  onViewStateChange={handleViewStateChange}
                 />
               )}
             </div>

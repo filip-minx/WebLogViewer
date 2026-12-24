@@ -5,7 +5,7 @@ import { TextFilter } from './TextFilter';
 import { EnumFilter } from './EnumFilter';
 import { TimestampFilter } from './TimestampFilter';
 import { SourceFilter } from './SourceFilter';
-import { getUniqueEnumValues } from '../../utils/filterUtils';
+import { getUniqueEnumValues, toSetFilter, isFilterEmpty } from '../../utils/filterUtils';
 
 interface FilterPanelProps {
   columns: ColumnDef[];
@@ -30,12 +30,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
   const handleColumnFilterChange = (columnId: string, value: any) => {
     const newColumnFilters = { ...filterState.columnFilters };
 
-    const isEmpty =
-      !value ||
-      (Array.isArray(value) && value.length === 0) ||
-      (typeof value === 'object' && 'pattern' in value && !value.pattern);
-
-    if (isEmpty) {
+    if (isFilterEmpty(value)) {
       delete newColumnFilters[columnId];
     } else {
       newColumnFilters[columnId] = value;
@@ -90,7 +85,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
                   columnId={col.id}
                   label={col.header}
                   values={getUniqueEnumValues(entries, col.id)}
-                  selected={(filterValue as string[]) || []}
+                  value={toSetFilter(filterValue)}
                   onChange={value => handleColumnFilterChange(col.id, value)}
                 />
               );

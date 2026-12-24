@@ -135,11 +135,13 @@ export const ScrollbarMinimap: React.FC<ScrollbarMinimapProps> = ({
   if (entries.length === 0) return null;
 
   return (
+    // Zero-height sticky track: pins the minimap below the header without taking
+    // layout space, so a table wider than the pane can't be pushed below it.
+    <div className="scrollbar-minimap-track" style={{ top: `${headerHeight}px` }}>
     <div
       ref={containerRef}
       className="scrollbar-minimap"
       style={{
-        top: `${headerHeight}px`,
         height: `${canvasHeight}px`,
       }}
       onMouseEnter={() => setIsHovering(true)}
@@ -160,6 +162,7 @@ export const ScrollbarMinimap: React.FC<ScrollbarMinimapProps> = ({
           opacity: isHovering ? 0.7 : 0.45,
         }}
       />
+    </div>
     </div>
   );
 };

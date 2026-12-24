@@ -4,19 +4,22 @@ import type { ZipWorkerRequest, ZipWorkerResponse } from '../models/workerMessag
 import type { ZipEntryMetadata } from '../models/types';
 
 export class ZipService {
-  private worker: Worker;
+  // Created lazily on first use so app startup does not pay for a worker that
+  // is only needed once a ZIP archive is opened.
+  private _worker: Worker | null = null;
   private requestId = 0;
   private pendingRequests = new Map<number, {
     resolve: (value: any) => void;
     reject: (error: Error) => void;
   }>();
 
-  constructor() {
-    this.worker = new Worker(new URL('../workers/zipWorker.ts', import.meta.url), {
+  private get worker(): Worker {
+    if (this._worker) return this._worker;
+    const worker = new Worker(new URL('../workers/zipWorker.ts', import.meta.url), {
       type: 'module',
     });
 
-    this.worker.onmessage = (e: MessageEvent<ZipWorkerResponse & { requestId?: number }>) => {
+    worker.onmessage = (e: MessageEvent<ZipWorkerResponse & { requestId?: number }>) => {
       const response = e.data;
       const requestId = response.requestId;
 
@@ -37,6 +40,9 @@ export class ZipService {
         pending.resolve(response);
       }
     };
+
+    this._worker = worker;
+    return worker;
   }
 
   private handleResponse(response: ZipWorkerResponse) {
@@ -95,6 +101,7 @@ export class ZipService {
   }
 
   terminate() {
-    this.worker.terminate();
+    this._worker?.terminate();
+    this._worker = null;
   }
 }
